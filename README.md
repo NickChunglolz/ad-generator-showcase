@@ -2,6 +2,8 @@
 
 AI-powered Instagram and Facebook static ad generator. Brand context in → creative ideas, ad copy, and on-brand images out, exportable as DOCX or XLSX.
 
+🌐 **Live demo:** [brieflab.nickchunglolz.com](https://brieflab.nickchunglolz.com/)
+
 > **Public showcase repo** — architecture and screenshots only. Source lives in a private repo.
 
 ## Stack
@@ -14,7 +16,8 @@ AI-powered Instagram and Facebook static ad generator. Brand context in → crea
 | **LLMs** | OpenAI · Google Gemini · xAI Grok (factory + fallback) |
 | **images** | DALL-E · Ideogram · Nano Banana · Stable Diffusion |
 | **export** | `docx` (single ad) · `exceljs` (batch) |
-| **storage** | In-memory (MVP) — Postgres/Mongo migration deferred |
+| **storage** | Postgres (Neon) via Drizzle ORM · Redis cache for trends |
+| **deploy** | AWS Lambda (arm64 container via ECR) + Amplify (frontend), GitHub Actions OIDC |
 
 ## Screens
 
@@ -23,6 +26,8 @@ AI-powered Instagram and Facebook static ad generator. Brand context in → crea
 | ![](screenshots/project-setup.png) | ![](screenshots/dashboard.png) |
 | **Ideas** | **Static ads** |
 | ![](screenshots/ideas.png) | ![](screenshots/ads.png) |
+| **Brief Builder** | **Performance history** |
+| ![](screenshots/brief.png) | ![](screenshots/history.png) |
 
 ## Architecture
 
@@ -165,11 +170,19 @@ erDiagram
     }
 ```
 
+## What's new
+
+- **Brief Builder.** Synthesizes a structured campaign brief (audience / tone / goal / CTA / rationale) from the project's history, past briefs, past ads, and live Reddit trends. Each field is editable inline; the diff between draft and accepted is persisted so future generations can learn from the user's corrections.
+- **Performance history.** Drag-drop CSV of past ad performance — auto-recognizes raw Meta and Google Ads export headers (`Ad name`, `Link clicks`, `Amount spent (USD)`, etc.) without a column-mapping step. Top-quartile CTR rows are flagged as winners and feed the brief.
+- **Idea → ad → history lineage.** When a CSV row's ad copy matches a previously-generated static ad, the history row is linked back to its originating idea. Closes the loop: which ideas actually shipped and won, vs which ones flopped.
+- **Admin + allowlist.** Pre-approve premium emails before signup; entries auto-consume when the user registers. Server-side `requireAdmin` is the security boundary, with the frontend redirecting non-admins as UX.
+
 ## Design choices
 
 - **Provider abstraction over vendor lock-in.** LLM and image generation each use a factory + provider pattern so the active backend is swapped via `.env`. A `fallback` provider returns deterministic stub data when no API key is set, so the app runs end-to-end without credentials — convenient for demos and CI.
 - **Text overlay on the client.** DALL-E mis-spells text in generated images. For providers that can't render copy reliably, the frontend overlays the headline/CTA onto the image using a canvas, so headlines are always pixel-perfect.
-- **In-memory persistence by intent, not accident.** MVP scope: data resets on backend restart. Migration path to Postgres/Mongo is mapped out but deliberately deferred until a real user actually wants persistence.
+- **Drizzle + Neon Postgres.** Migrations live in-repo and auto-apply on Lambda boot; no separate `migrate` step in CI. Connection pooling via Neon's serverless driver keeps cold-start cost low.
+- **Lambda container, not zip.** Bun + native deps need an arm64 container image; deployed via GitHub Actions OIDC (no long-lived AWS keys). `--provenance=false --sbom=false` forces Docker v2 manifests because Lambda rejects OCI.
 - **`BYPASS_AUTH` for fast iteration.** A single env flag swaps Google OAuth for a deterministic test user — same code path, no oauth dance during development.
 
 ## Why I built this
