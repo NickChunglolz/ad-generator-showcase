@@ -16,7 +16,7 @@ AI-powered Instagram and Facebook static ad generator. Brand context in → crea
 | **LLMs** | OpenAI · Google Gemini · xAI Grok (factory + fallback) |
 | **images** | DALL-E · Ideogram · Nano Banana · Stable Diffusion |
 | **export** | `docx` (single ad) · `exceljs` (batch) |
-| **storage** | Postgres (Neon) via Drizzle ORM · Redis cache for trends |
+| **storage** | Postgres on AWS RDS via Drizzle ORM · Redis cache for trends |
 | **deploy** | AWS Lambda (arm64 container via ECR) + Amplify (frontend), GitHub Actions OIDC |
 
 ## Screens
@@ -48,7 +48,7 @@ flowchart LR
         ImgGen["services/imageGeneration<br/>factory + providers<br/>(dalle · ideogram · nanoBanana · sd · fallback)"]
         Vision["services/visionAnalysis<br/>imageQualityCheck · imageChat"]
         Export["docx · exceljs"]
-        DB[("In-memory store")]
+        DB[("Postgres<br/>via Drizzle ORM")]
     end
 
     subgraph Ext["External APIs"]
